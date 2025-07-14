@@ -57,7 +57,10 @@ export function CompleteProfileForm() {
           updated_at: new Date().toISOString()
         });
 
-      if (userError) throw userError;
+      if (userError) {
+        console.error('User creation error:', userError);
+        throw new Error(`Failed to create user record: ${userError.message}`);
+      }
 
       // Create user profile
       const { error: profileError } = await supabase
@@ -66,22 +69,23 @@ export function CompleteProfileForm() {
           user_id: user.id,
           first_name: formData.firstName,
           last_name: formData.lastName,
-          phone: formData.phone,
-          job_title: formData.jobTitle,
+          phone: formData.phone || null,
+          job_title: formData.jobTitle || null,
           company_name: formData.companyName,
-          company_address: formData.companyAddress,
-          company_postcode: formData.companyPostcode,
+          company_address: formData.companyAddress || null,
+          company_postcode: formData.companyPostcode || null,
           company_country: formData.companyCountry,
-          company_website: formData.companyWebsite,
-          company_registration_number: formData.companyRegistrationNumber,
-          partner_level: formData.partnerLevel,
-          annual_revenue_band: formData.annualRevenueBand,
-          specializations: formData.specializations,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
+          company_website: formData.companyWebsite || null,
+          company_registration_number: formData.companyRegistrationNumber || null,
+          partner_level: formData.partnerLevel || null,
+          annual_revenue_band: formData.annualRevenueBand || null,
+          specializations: formData.specializations.length > 0 ? formData.specializations : null
         });
 
-      if (profileError) throw profileError;
+      if (profileError) {
+        console.error('Profile creation error:', profileError);
+        throw new Error(`Failed to create profile: ${profileError.message}`);
+      }
 
       // Redirect to pending approval page
       router.push("/auth/pending-approval");
