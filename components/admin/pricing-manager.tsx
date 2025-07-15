@@ -23,7 +23,7 @@ import {
   Calendar,
   Percent
 } from "lucide-react";
-// import { PricingEditModal } from "./pricing-edit-modal";
+import { PricingEditModal } from "./pricing-edit-modal";
 
 interface ProductPricing {
   id: string;
@@ -135,6 +135,11 @@ export function PricingManager({ products }: PricingManagerProps) {
   const handleClosePricingModal = () => {
     setShowPricingModal(false);
     setEditingProduct(null);
+  };
+
+  const handlePricingSuccess = () => {
+    // Refresh the page to show updated pricing
+    window.location.reload();
   };
 
   return (
@@ -329,17 +334,13 @@ export function PricingManager({ products }: PricingManagerProps) {
         </CardContent>
       </Card>
 
-      {/* Pricing Edit Modal - TODO: Implement */}
+      {/* Pricing Edit Modal */}
       {showPricingModal && editingProduct && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <h2 className="text-xl font-bold mb-4">Edit Pricing - {editingProduct.name}</h2>
-            <p className="text-slate-600 mb-4">
-              Pricing edit form will be implemented next. For now, you can update pricing manually in the database.
-            </p>
-            <Button onClick={handleClosePricingModal}>Close</Button>
-          </div>
-        </div>
+        <PricingEditModal
+          product={editingProduct}
+          onClose={handleClosePricingModal}
+          onSuccess={handlePricingSuccess}
+        />
       )}
     </>
   );
