@@ -4,12 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { 
-  Home, 
-  Users, 
-  FileText, 
-  BarChart3, 
-  Settings, 
+import {
+  Home,
+  Users,
+  FileText,
+  BarChart3,
+  Settings,
   ChevronLeft,
   ChevronRight,
   AlertTriangle,
@@ -17,8 +17,16 @@ import {
 
   Package,
   DollarSign,
-  UserCheck,
-  Shield
+  Shield,
+  Plus,
+  Calculator,
+  BookOpen,
+  Headphones,
+  TrendingUp,
+  Archive,
+  Edit,
+  CheckCircle2,
+  Phone
 } from "lucide-react";
 import { UserRole } from "@/lib/types/database";
 
@@ -43,7 +51,8 @@ const navigationItems: NavItem[] = [
     icon: Home,
     roles: ["site_admin", "staff", "reseller"],
   },
-  
+
+  // === ADMIN NAVIGATION ===
   // User Management (Admin/Staff)
   {
     name: "User Management",
@@ -55,40 +64,15 @@ const navigationItems: NavItem[] = [
     name: "Pending Approvals",
     href: "/admin/approvals",
     icon: Clock,
-    badge: 5, // This would be dynamic
+    badge: 5, // Dynamic
     roles: ["site_admin", "staff"],
   },
-  {
-    name: "Reseller Applications",
-    href: "/admin/applications",
-    icon: UserCheck,
-    roles: ["site_admin"],
-  },
-  
-  // Deal Management
+
+  // Deal Management (Admin)
   {
     name: "All Deals",
     href: "/admin/deals",
     icon: FileText,
-    roles: ["site_admin", "staff"],
-  },
-  {
-    name: "My Deals",
-    href: "/reseller/deals",
-    icon: FileText,
-    roles: ["reseller"],
-  },
-  {
-    name: "Register New Deal",
-    href: "/reseller/deals/new",
-    icon: FileText,
-    roles: ["reseller"],
-  },
-  {
-    name: "Pending Reviews",
-    href: "/staff/reviews",
-    icon: Clock,
-    badge: 12, // Dynamic
     roles: ["site_admin", "staff"],
   },
   {
@@ -98,7 +82,7 @@ const navigationItems: NavItem[] = [
     badge: 3, // Dynamic
     roles: ["site_admin", "staff"],
   },
-  
+
   // Product Management (Admin)
   {
     name: "Product Catalog",
@@ -112,27 +96,225 @@ const navigationItems: NavItem[] = [
     icon: DollarSign,
     roles: ["site_admin"],
   },
-  
-  // Reports
+
+  // === STAFF NAVIGATION ===
+  // Deal Management (Staff)
   {
-    name: "Dashboard Metrics",
-    href: "/reports/dashboard",
-    icon: BarChart3,
-    roles: ["site_admin", "staff"],
+    name: "My Assigned Deals",
+    href: "/staff/deals",
+    icon: FileText,
+    roles: ["staff"],
   },
   {
-    name: "Performance Reports",
-    href: "/reports/performance",
-    icon: BarChart3,
-    roles: ["site_admin", "staff"],
+    name: "Submit New Deal",
+    href: "/staff/deals/new",
+    icon: Plus,
+    roles: ["staff"],
   },
   {
-    name: "My Performance",
-    href: "/reseller/performance",
+    name: "Pending Reviews",
+    href: "/staff/reviews",
+    icon: Clock,
+    badge: 4, // Dynamic
+    roles: ["staff"],
+  },
+  {
+    name: "Recently Approved",
+    href: "/staff/deals/approved",
+    icon: CheckCircle2,
+    roles: ["staff"],
+  },
+
+  // Reseller Support (Staff)
+  {
+    name: "My Resellers",
+    href: "/staff/resellers",
+    icon: Users,
+    roles: ["staff"],
+  },
+  {
+    name: "Approve Applications",
+    href: "/admin/approvals",
+    icon: Clock,
+    roles: ["staff"],
+  },
+  {
+    name: "Communication Log",
+    href: "/staff/communication",
+    icon: Phone,
+    roles: ["staff"],
+  },
+
+  // Pricing Tools (Staff)
+  {
+    name: "Price Calculator",
+    href: "/staff/pricing/calculator",
+    icon: Calculator,
+    roles: ["staff"],
+  },
+  {
+    name: "Override Requests",
+    href: "/staff/pricing/overrides",
+    icon: Edit,
+    roles: ["staff"],
+  },
+  {
+    name: "Volume Pricing",
+    href: "/staff/pricing/volume",
+    icon: TrendingUp,
+    roles: ["staff"],
+  },
+
+  // My Reports (Staff)
+  {
+    name: "Deal Performance",
+    href: "/staff/reports/deals",
+    icon: BarChart3,
+    roles: ["staff"],
+  },
+  {
+    name: "Reseller Activity",
+    href: "/staff/reports/resellers",
+    icon: BarChart3,
+    roles: ["staff"],
+  },
+  {
+    name: "Monthly Summary",
+    href: "/staff/reports/monthly",
+    icon: BarChart3,
+    roles: ["staff"],
+  },
+
+  // Tools (Staff)
+  {
+    name: "Product Catalog",
+    href: "/staff/tools/products",
+    icon: Package,
+    roles: ["staff"],
+  },
+  {
+    name: "Territory Map",
+    href: "/staff/tools/territory",
+    icon: BarChart3,
+    roles: ["staff"],
+  },
+  {
+    name: "Contact Directory",
+    href: "/staff/tools/contacts",
+    icon: Phone,
+    roles: ["staff"],
+  },
+
+  // === RESELLER NAVIGATION ===
+  // My Deals (Reseller)
+  {
+    name: "Active Deals",
+    href: "/reseller/deals",
+    icon: FileText,
+    roles: ["reseller"],
+  },
+  {
+    name: "Register New Deal",
+    href: "/reseller/deals/new",
+    icon: Plus,
+    roles: ["reseller"],
+  },
+  {
+    name: "Draft Deals",
+    href: "/reseller/deals/drafts",
+    icon: Edit,
+    roles: ["reseller"],
+  },
+  {
+    name: "Deal History",
+    href: "/reseller/deals/history",
+    icon: Archive,
+    roles: ["reseller"],
+  },
+
+  // Products & Pricing (Reseller)
+  {
+    name: "Product Catalog",
+    href: "/reseller/products",
+    icon: Package,
+    roles: ["reseller"],
+  },
+  {
+    name: "Pricing Calculator",
+    href: "/reseller/pricing/calculator",
+    icon: Calculator,
+    roles: ["reseller"],
+  },
+  {
+    name: "Volume Discounts",
+    href: "/reseller/pricing/volume",
+    icon: TrendingUp,
+    roles: ["reseller"],
+  },
+
+  // My Performance (Reseller)
+  {
+    name: "Revenue Dashboard",
+    href: "/reseller/performance/revenue",
     icon: BarChart3,
     roles: ["reseller"],
   },
-  
+  {
+    name: "Deal Success Rate",
+    href: "/reseller/performance/success",
+    icon: CheckCircle2,
+    roles: ["reseller"],
+  },
+
+  // Resources (Reseller)
+  {
+    name: "Sales Tools",
+    href: "/reseller/resources/tools",
+    icon: BookOpen,
+    roles: ["reseller"],
+  },
+  {
+    name: "Technical Docs",
+    href: "/reseller/resources/docs",
+    icon: BookOpen,
+    roles: ["reseller"],
+  },
+
+  // Support (Reseller)
+  {
+    name: "Contact My Rep",
+    href: "/reseller/support/contact",
+    icon: Phone,
+    roles: ["reseller"],
+  },
+  {
+    name: "Submit Ticket",
+    href: "/reseller/support/ticket",
+    icon: Headphones,
+    roles: ["reseller"],
+  },
+
+  // === SHARED NAVIGATION ===
+  // Reports
+  {
+    name: "System Reports",
+    href: "/reports/system",
+    icon: BarChart3,
+    roles: ["site_admin"],
+  },
+  {
+    name: "My Reports",
+    href: "/staff/reports",
+    icon: BarChart3,
+    roles: ["staff"],
+  },
+  {
+    name: "Monthly Reports",
+    href: "/reseller/reports",
+    icon: BarChart3,
+    roles: ["reseller"],
+  },
+
   // Settings
   {
     name: "System Settings",
@@ -151,47 +333,126 @@ export function Sidebar({ userRole, className }: SidebarProps) {
     item.roles.includes(userRole)
   );
 
-  // Group items by section
-  const sections = [
-    {
-      title: "Dashboard",
-      items: filteredItems.filter(item => item.href.includes("/protected") || item.href === "/protected"),
-    },
-    {
-      title: "User Management", 
-      items: filteredItems.filter(item => 
-        item.href.includes("/admin/users") || 
-        item.href.includes("/admin/approvals") ||
-        item.href.includes("/admin/applications")
-      ),
-    },
-    {
-      title: "Deal Management",
-      items: filteredItems.filter(item => 
-        item.href.includes("/deals") || 
-        item.href.includes("/reviews") ||
-        item.href.includes("/conflicts")
-      ),
-    },
-    {
-      title: "Product Management",
-      items: filteredItems.filter(item => 
-        item.href.includes("/products") || 
-        item.href.includes("/pricing")
-      ),
-    },
-    {
-      title: "Reports",
-      items: filteredItems.filter(item => 
-        item.href.includes("/reports") ||
-        item.href.includes("/performance")
-      ),
-    },
-    {
-      title: "Settings",
-      items: filteredItems.filter(item => item.href.includes("/settings")),
-    },
-  ].filter(section => section.items.length > 0);
+  // Group items by section based on user role
+  const getSections = (role: UserRole) => {
+    if (role === 'site_admin') {
+      return [
+        {
+          title: "Dashboard",
+          items: filteredItems.filter(item => item.href === "/protected"),
+        },
+        {
+          title: "User Management",
+          items: filteredItems.filter(item =>
+            item.href.includes("/admin/users") ||
+            item.href.includes("/admin/approvals")
+          ),
+        },
+        {
+          title: "Deal Management",
+          items: filteredItems.filter(item =>
+            item.href.includes("/admin/deals") ||
+            item.href.includes("/admin/conflicts")
+          ),
+        },
+        {
+          title: "Product Management",
+          items: filteredItems.filter(item =>
+            item.href.includes("/admin/products") ||
+            item.href.includes("/admin/pricing")
+          ),
+        },
+        {
+          title: "Reports",
+          items: filteredItems.filter(item => item.href.includes("/reports")),
+        },
+        {
+          title: "Settings",
+          items: filteredItems.filter(item => item.href.includes("/settings")),
+        },
+      ];
+    } else if (role === 'staff') {
+      return [
+        {
+          title: "Dashboard",
+          items: filteredItems.filter(item => item.href === "/protected"),
+        },
+        {
+          title: "Deal Management",
+          items: filteredItems.filter(item =>
+            item.href.includes("/staff/deals") ||
+            item.href.includes("/staff/reviews")
+          ),
+        },
+        {
+          title: "Reseller Support",
+          items: filteredItems.filter(item =>
+            item.href.includes("/staff/resellers") ||
+            item.href.includes("/staff/communication") ||
+            (item.href.includes("/admin/approvals") && item.name === "Approve Applications")
+          ),
+        },
+        {
+          title: "Pricing Tools",
+          items: filteredItems.filter(item =>
+            item.href.includes("/staff/pricing")
+          ),
+        },
+        {
+          title: "My Reports",
+          items: filteredItems.filter(item => item.href.includes("/staff/reports")),
+        },
+        {
+          title: "Tools",
+          items: filteredItems.filter(item => item.href.includes("/staff/tools")),
+        },
+      ];
+    } else { // reseller
+      return [
+        {
+          title: "Dashboard",
+          items: filteredItems.filter(item => item.href === "/protected"),
+        },
+        {
+          title: "My Deals",
+          items: filteredItems.filter(item =>
+            item.href.includes("/reseller/deals")
+          ),
+        },
+        {
+          title: "Products & Pricing",
+          items: filteredItems.filter(item =>
+            item.href.includes("/reseller/products") ||
+            item.href.includes("/reseller/pricing")
+          ),
+        },
+        {
+          title: "My Performance",
+          items: filteredItems.filter(item =>
+            item.href.includes("/reseller/performance")
+          ),
+        },
+        {
+          title: "Resources",
+          items: filteredItems.filter(item =>
+            item.href.includes("/reseller/resources")
+          ),
+        },
+        {
+          title: "Support",
+          items: filteredItems.filter(item =>
+            item.href.includes("/reseller/support")
+          ),
+        },
+        {
+          title: "Reports",
+          items: filteredItems.filter(item => item.href.includes("/reseller/reports")),
+        },
+      ];
+    }
+  };
+
+  const sections = getSections(userRole).filter(section => section.items.length > 0);
 
   return (
     <div className={cn(
