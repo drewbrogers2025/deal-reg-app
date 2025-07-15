@@ -20,7 +20,7 @@ import {
   Trash2,
   Eye,
   Filter,
-  DollarSign
+  PoundSterling
 } from "lucide-react";
 // import { ProductForm } from "./product-form";
 
@@ -220,7 +220,7 @@ export function ProductCatalogManager({ products, categories }: ProductCatalogMa
                             <span className="text-slate-500">Pricing:</span>
                             <div className="mt-1 space-y-1">
                               <div className="flex items-center gap-2">
-                                <DollarSign className="h-4 w-4 text-green-600" />
+                                <PoundSterling className="h-4 w-4 text-green-600" />
                                 <span className="font-medium">
                                   Standard: {formatPrice(pricing.standard_price, pricing.currency)}
                                 </span>

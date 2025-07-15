@@ -12,9 +12,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { 
-  Search, 
-  DollarSign,
+import {
+  Search,
+  PoundSterling,
   Edit,
   TrendingDown,
   TrendingUp,
@@ -143,7 +143,7 @@ export function PricingManager({ products }: PricingManagerProps) {
         <CardHeader>
           <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
             <CardTitle className="flex items-center gap-2">
-              <DollarSign className="h-5 w-5" />
+              <PoundSterling className="h-5 w-5" />
               Product Pricing ({filteredProducts.length})
             </CardTitle>
             
@@ -233,7 +233,7 @@ export function PricingManager({ products }: PricingManagerProps) {
                           {/* Standard Price */}
                           <div className="bg-white p-3 rounded border">
                             <div className="flex items-center gap-2 mb-1">
-                              <DollarSign className="h-4 w-4 text-blue-600" />
+                              <PoundSterling className="h-4 w-4 text-blue-600" />
                               <span className="text-sm font-medium text-slate-700">Standard Price</span>
                             </div>
                             <div className="text-lg font-bold text-slate-900">
@@ -318,7 +318,7 @@ export function PricingManager({ products }: PricingManagerProps) {
             
             {filteredProducts.length === 0 && (
               <div className="text-center py-12">
-                <DollarSign className="mx-auto h-12 w-12 text-slate-400 mb-4" />
+                <PoundSterling className="mx-auto h-12 w-12 text-slate-400 mb-4" />
                 <h3 className="text-lg font-medium text-slate-900 mb-2">No products found</h3>
                 <p className="text-slate-600">
                   Try adjusting your search or filter criteria.
