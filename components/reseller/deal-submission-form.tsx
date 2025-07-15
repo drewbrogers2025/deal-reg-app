@@ -21,7 +21,10 @@ import {
   PoundSterling,
   Trash2,
   AlertCircle,
-  CheckCircle
+  CheckCircle,
+  Upload,
+  FileCheck,
+  Shield
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { User as UserType } from "@/lib/types/database";
@@ -101,6 +104,13 @@ export function DealSubmissionForm({ products, currentUser }: DealSubmissionForm
 
   // Selected products
   const [selectedProducts, setSelectedProducts] = useState<DealProduct[]>([]);
+
+  // Deal registration eligibility
+  const [eligibilityData, setEligibilityData] = useState({
+    eligibility_criteria: [] as string[],
+    eligibility_details: '',
+    supporting_documents: [] as File[],
+  });
 
   const formatPrice = (price: number, currency: string = 'GBP') => {
     return new Intl.NumberFormat('en-GB', {
@@ -213,6 +223,30 @@ export function DealSubmissionForm({ products, currentUser }: DealSubmissionForm
     setSelectedProducts(updated);
   };
 
+  const handleEligibilityChange = (criterion: string, checked: boolean) => {
+    setEligibilityData(prev => ({
+      ...prev,
+      eligibility_criteria: checked
+        ? [...prev.eligibility_criteria, criterion]
+        : prev.eligibility_criteria.filter(c => c !== criterion)
+    }));
+  };
+
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files || []);
+    setEligibilityData(prev => ({
+      ...prev,
+      supporting_documents: [...prev.supporting_documents, ...files]
+    }));
+  };
+
+  const removeFile = (index: number) => {
+    setEligibilityData(prev => ({
+      ...prev,
+      supporting_documents: prev.supporting_documents.filter((_, i) => i !== index)
+    }));
+  };
+
   const getTotalValue = () => {
     return selectedProducts.reduce((sum, product) => sum + product.total_price, 0);
   };
@@ -223,6 +257,7 @@ export function DealSubmissionForm({ products, currentUser }: DealSubmissionForm
     if (!customerData.end_customer_address.trim()) return "End customer address is required";
     if (!customerData.end_customer_postcode.trim()) return "End customer postcode is required";
     if (selectedProducts.length === 0) return "At least one product must be selected";
+    if (eligibilityData.eligibility_criteria.length === 0) return "At least one eligibility criterion must be selected";
     return null;
   };
 
@@ -668,11 +703,134 @@ export function DealSubmissionForm({ products, currentUser }: DealSubmissionForm
         </CardContent>
       </Card>
 
+      {/* Deal Registration Eligibility */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Shield className="h-5 w-5" />
+            Deal Registration Eligibility
+          </CardTitle>
+          <p className="text-sm text-slate-600">
+            Please select all applicable criteria that demonstrate your eligibility for this deal registration
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {/* Eligibility Criteria */}
+          <div className="space-y-4">
+            <Label className="text-base font-medium">Eligibility Criteria *</Label>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {[
+                'Arranged a product demonstration',
+                'Incumbent supplier',
+                'Tender response',
+                'Submitted as preferred vendor to client'
+              ].map((criterion) => (
+                <div key={criterion} className="flex items-center space-x-2">
+                  <input
+                    type="checkbox"
+                    id={criterion}
+                    checked={eligibilityData.eligibility_criteria.includes(criterion)}
+                    onChange={(e) => handleEligibilityChange(criterion, e.target.checked)}
+                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <Label htmlFor={criterion} className="text-sm font-normal cursor-pointer">
+                    {criterion}
+                  </Label>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Additional Details */}
+          <div className="space-y-2">
+            <Label htmlFor="eligibility_details">Additional Details</Label>
+            <Textarea
+              id="eligibility_details"
+              placeholder="Provide additional details about your eligibility for this deal registration..."
+              value={eligibilityData.eligibility_details}
+              onChange={(e) => setEligibilityData(prev => ({ ...prev, eligibility_details: e.target.value }))}
+              rows={4}
+            />
+            <p className="text-xs text-slate-500">
+              Include any relevant information that supports your eligibility claim
+            </p>
+          </div>
+
+          {/* Supporting Documents */}
+          <div className="space-y-4">
+            <Label className="text-base font-medium">Supporting Evidence</Label>
+
+            {/* File Upload */}
+            <div className="border-2 border-dashed border-slate-300 rounded-lg p-6 text-center hover:border-slate-400 transition-colors">
+              <input
+                type="file"
+                id="supporting_documents"
+                multiple
+                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.txt,.xlsx,.xls"
+                onChange={handleFileUpload}
+                className="hidden"
+              />
+              <Label htmlFor="supporting_documents" className="cursor-pointer">
+                <div className="flex flex-col items-center gap-2">
+                  <Upload className="h-8 w-8 text-slate-400" />
+                  <span className="text-sm font-medium text-slate-700">
+                    Click to upload supporting documents
+                  </span>
+                  <span className="text-xs text-slate-500">
+                    PDF, DOC, DOCX, JPG, PNG, TXT, XLS, XLSX (Max 10MB each)
+                  </span>
+                </div>
+              </Label>
+            </div>
+
+            {/* Uploaded Files */}
+            {eligibilityData.supporting_documents.length > 0 && (
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">Uploaded Files</Label>
+                <div className="space-y-2">
+                  {eligibilityData.supporting_documents.map((file, index) => (
+                    <div key={index} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border">
+                      <div className="flex items-center gap-2">
+                        <FileCheck className="h-4 w-4 text-green-600" />
+                        <span className="text-sm font-medium text-slate-900">{file.name}</span>
+                        <span className="text-xs text-slate-500">
+                          ({(file.size / 1024 / 1024).toFixed(2)} MB)
+                        </span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeFile(index)}
+                        className="text-red-600 hover:text-red-700"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+              <h4 className="font-medium text-blue-900 mb-2">Recommended Supporting Evidence:</h4>
+              <ul className="text-sm text-blue-800 space-y-1">
+                <li>• Email correspondence with end customer</li>
+                <li>• Meeting notes or demonstration confirmations</li>
+                <li>• Tender documents or RFP responses</li>
+                <li>• Preferred vendor letters or certifications</li>
+                <li>• Project timelines or implementation plans</li>
+              </ul>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Submit Button */}
       <div className="flex items-center gap-4 pt-6">
         <Button
           type="submit"
-          disabled={isLoading || selectedProducts.length === 0}
+          disabled={isLoading || selectedProducts.length === 0 || eligibilityData.eligibility_criteria.length === 0}
           className="flex items-center gap-2"
           size="lg"
         >
@@ -683,8 +841,10 @@ export function DealSubmissionForm({ products, currentUser }: DealSubmissionForm
         <div className="text-sm text-slate-600">
           {selectedProducts.length === 0 ? (
             'Add at least one product to submit'
+          ) : eligibilityData.eligibility_criteria.length === 0 ? (
+            'Select eligibility criteria to submit'
           ) : (
-            `Ready to submit deal with ${selectedProducts.length} product${selectedProducts.length !== 1 ? 's' : ''}`
+            `Ready to submit deal with ${selectedProducts.length} product${selectedProducts.length !== 1 ? 's' : ''} and ${eligibilityData.eligibility_criteria.length} eligibility criteria`
           )}
         </div>
       </div>
