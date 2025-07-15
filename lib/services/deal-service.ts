@@ -50,13 +50,19 @@ export interface DealWithDetails {
   
   // Related data
   reseller?: {
-    company_name: string;
-    contact_name: string;
     email: string;
+    profile: Array<{
+      company_name: string;
+      first_name: string;
+      last_name: string;
+    }>;
   };
   assigned_reviewer?: {
-    full_name: string;
     email: string;
+    profile: Array<{
+      first_name: string;
+      last_name: string;
+    }>;
   };
   products?: DealProduct[];
   attachments?: DealAttachment[];
@@ -108,8 +114,14 @@ export class DealService {
       .from('deals')
       .select(`
         *,
-        reseller:users!deals_reseller_id_fkey(company_name, contact_name, email),
-        assigned_reviewer:users!deals_assigned_reviewer_id_fkey(full_name, email)
+        reseller:users!deals_reseller_id_fkey(
+          email,
+          profile:user_profiles(company_name, first_name, last_name)
+        ),
+        assigned_reviewer:users!deals_assigned_reviewer_id_fkey(
+          email,
+          profile:user_profiles(first_name, last_name)
+        )
       `);
 
     // Apply role-based filtering
@@ -174,8 +186,14 @@ export class DealService {
       .from('deals')
       .select(`
         *,
-        reseller:users!deals_reseller_id_fkey(company_name, contact_name, email),
-        assigned_reviewer:users!deals_assigned_reviewer_id_fkey(full_name, email)
+        reseller:users!deals_reseller_id_fkey(
+          email,
+          profile:user_profiles(company_name, first_name, last_name)
+        ),
+        assigned_reviewer:users!deals_assigned_reviewer_id_fkey(
+          email,
+          profile:user_profiles(first_name, last_name)
+        )
       `)
       .eq('id', dealId)
       .single();
