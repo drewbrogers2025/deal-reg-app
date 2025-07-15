@@ -198,7 +198,7 @@ export default async function DealReviewPage({ params }: DealReviewPageProps) {
                 <div>
                   <p className="text-sm text-gray-600">Reseller</p>
                   <p className="text-sm font-medium text-gray-900">
-                    {deal.reseller?.profile?.[0]?.company_name || 'Unknown'}
+                    {deal.reseller?.email || 'Unknown'}
                   </p>
                 </div>
               </div>

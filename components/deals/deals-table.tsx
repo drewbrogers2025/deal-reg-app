@@ -191,13 +191,8 @@ export function DealsTable({ deals, userRole, showActions = true }: DealsTablePr
                   <div className="flex items-center gap-2">
                     <User className="h-4 w-4 text-gray-400" />
                     <div>
-                      <p className="font-medium">{deal.reseller?.profile?.[0]?.company_name || 'Unknown'}</p>
-                      <p className="text-sm text-gray-600">
-                        {deal.reseller?.profile?.[0]?.first_name && deal.reseller?.profile?.[0]?.last_name
-                          ? `${deal.reseller.profile[0].first_name} ${deal.reseller.profile[0].last_name}`
-                          : deal.reseller?.email
-                        }
-                      </p>
+                      <p className="font-medium">Reseller</p>
+                      <p className="text-sm text-gray-600">{deal.reseller?.email || 'Unknown'}</p>
                     </div>
                   </div>
                 </TableCell>
