@@ -1,0 +1,662 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { 
+  FileText,
+  Building,
+  Package,
+  PoundSterling,
+  Trash2,
+  AlertCircle,
+  CheckCircle
+} from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { User as UserType } from "@/lib/types/database";
+
+interface ProductPricing {
+  id: string;
+  standard_price: number;
+  volume_price?: number;
+  deal_reg_price?: number;
+  currency: string;
+  effective_date: string;
+  end_date?: string;
+}
+
+interface Product {
+  id: string;
+  sku: string;
+  name: string;
+  description?: string;
+  category?: string;
+  manufacturer?: string;
+  specifications?: Record<string, unknown>;
+  status: string;
+  pricing: ProductPricing[];
+}
+
+interface DealProduct {
+  product_id: string;
+  quantity: number;
+  unit_price: number;
+  total_price: number;
+  pricing_tier: 'standard' | 'volume' | 'deal_registration';
+  discount_percent: number;
+}
+
+interface DealSubmissionFormProps {
+  products: Product[];
+  currentUser: UserType;
+}
+
+export function DealSubmissionForm({ products, currentUser }: DealSubmissionFormProps) {
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
+
+  // Deal information
+  const [dealData, setDealData] = useState({
+    deal_name: '',
+    description: '',
+    expected_close_date: '',
+    project_name: '',
+    project_description: '',
+    project_timeline: '',
+    is_government_tender: false,
+    is_open_procurement: false,
+    tender_reference: '',
+    priority: 'medium' as 'low' | 'medium' | 'high' | 'urgent',
+  });
+
+  // End customer information
+  const [customerData, setCustomerData] = useState({
+    end_customer_company: '',
+    end_customer_contact_name: '',
+    end_customer_email: '',
+    end_customer_phone: '',
+    end_customer_address: '',
+    end_customer_postcode: '',
+    end_customer_country: 'UK',
+  });
+
+  // Competitive information
+  const [competitiveData] = useState({
+    competitors: [] as string[],
+    current_solution: '',
+    decision_factors: [] as string[],
+  });
+
+  // Selected products
+  const [selectedProducts, setSelectedProducts] = useState<DealProduct[]>([]);
+
+  const formatPrice = (price: number, currency: string = 'GBP') => {
+    return new Intl.NumberFormat('en-GB', {
+      style: 'currency',
+      currency: currency,
+    }).format(price);
+  };
+
+  const getCurrentPricing = (product: Product): ProductPricing | null => {
+    if (!product.pricing || product.pricing.length === 0) return null;
+    
+    // Get the most recent pricing
+    return product.pricing.find(p => 
+      new Date(p.effective_date) <= new Date() && 
+      (!p.end_date || new Date(p.end_date) >= new Date())
+    ) || product.pricing[0];
+  };
+
+  const calculatePrice = (product: Product, quantity: number, tier: 'standard' | 'volume' | 'deal_registration') => {
+    const pricing = getCurrentPricing(product);
+    if (!pricing) return { unit_price: 0, total_price: 0, discount_percent: 0 };
+
+    let unit_price = pricing.standard_price;
+    let discount_percent = 0;
+
+    if (tier === 'volume' && pricing.volume_price) {
+      unit_price = pricing.volume_price;
+      discount_percent = ((pricing.standard_price - pricing.volume_price) / pricing.standard_price) * 100;
+    } else if (tier === 'deal_registration' && pricing.deal_reg_price) {
+      unit_price = pricing.deal_reg_price;
+      discount_percent = ((pricing.standard_price - pricing.deal_reg_price) / pricing.standard_price) * 100;
+    }
+
+    return {
+      unit_price,
+      total_price: unit_price * quantity,
+      discount_percent: Math.round(discount_percent * 10) / 10,
+    };
+  };
+
+  const addProduct = (productId: string) => {
+    const product = products.find(p => p.id === productId);
+    if (!product) return;
+
+    // Check if product already added
+    if (selectedProducts.find(p => p.product_id === productId)) {
+      setError('Product already added to this deal');
+      return;
+    }
+
+    const pricing = calculatePrice(product, 1, 'deal_registration');
+    
+    const newProduct: DealProduct = {
+      product_id: productId,
+      quantity: 1,
+      unit_price: pricing.unit_price,
+      total_price: pricing.total_price,
+      pricing_tier: 'deal_registration',
+      discount_percent: pricing.discount_percent,
+    };
+
+    setSelectedProducts([...selectedProducts, newProduct]);
+    setError(null);
+  };
+
+  const updateProductQuantity = (index: number, quantity: number) => {
+    if (quantity < 1) return;
+
+    const updated = [...selectedProducts];
+    const product = products.find(p => p.id === updated[index].product_id);
+    if (!product) return;
+
+    const pricing = calculatePrice(product, quantity, updated[index].pricing_tier);
+    updated[index] = {
+      ...updated[index],
+      quantity,
+      unit_price: pricing.unit_price,
+      total_price: pricing.total_price,
+    };
+
+    setSelectedProducts(updated);
+  };
+
+  const updateProductTier = (index: number, tier: 'standard' | 'volume' | 'deal_registration') => {
+    const updated = [...selectedProducts];
+    const product = products.find(p => p.id === updated[index].product_id);
+    if (!product) return;
+
+    const pricing = calculatePrice(product, updated[index].quantity, tier);
+    updated[index] = {
+      ...updated[index],
+      pricing_tier: tier,
+      unit_price: pricing.unit_price,
+      total_price: pricing.total_price,
+      discount_percent: pricing.discount_percent,
+    };
+
+    setSelectedProducts(updated);
+  };
+
+  const removeProduct = (index: number) => {
+    const updated = selectedProducts.filter((_, i) => i !== index);
+    setSelectedProducts(updated);
+  };
+
+  const getTotalValue = () => {
+    return selectedProducts.reduce((sum, product) => sum + product.total_price, 0);
+  };
+
+  const validateForm = () => {
+    if (!dealData.deal_name.trim()) return "Deal name is required";
+    if (!customerData.end_customer_company.trim()) return "End customer company is required";
+    if (!customerData.end_customer_address.trim()) return "End customer address is required";
+    if (!customerData.end_customer_postcode.trim()) return "End customer postcode is required";
+    if (selectedProducts.length === 0) return "At least one product must be selected";
+    return null;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    const validationError = validateForm();
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const supabase = createClient();
+      
+      // Create the deal
+      const dealPayload = {
+        reseller_id: currentUser.id,
+        submitted_by_id: currentUser.id,
+        deal_name: dealData.deal_name.trim(),
+        description: dealData.description.trim() || null,
+        estimated_value: getTotalValue(),
+        currency: 'GBP',
+        expected_close_date: dealData.expected_close_date || null,
+        end_customer_company: customerData.end_customer_company.trim(),
+        end_customer_contact_name: customerData.end_customer_contact_name.trim() || null,
+        end_customer_email: customerData.end_customer_email.trim() || null,
+        end_customer_phone: customerData.end_customer_phone.trim() || null,
+        end_customer_address: customerData.end_customer_address.trim(),
+        end_customer_postcode: customerData.end_customer_postcode.trim().toUpperCase(),
+        end_customer_country: customerData.end_customer_country,
+        project_name: dealData.project_name.trim() || null,
+        project_description: dealData.project_description.trim() || null,
+        project_timeline: dealData.project_timeline.trim() || null,
+        competitors: competitiveData.competitors.filter(c => c.trim()),
+        current_solution: competitiveData.current_solution.trim() || null,
+        decision_factors: competitiveData.decision_factors.filter(f => f.trim()),
+        is_government_tender: dealData.is_government_tender,
+        is_open_procurement: dealData.is_open_procurement,
+        tender_reference: dealData.tender_reference.trim() || null,
+        priority: dealData.priority,
+        status: 'submitted' as const,
+        submitted_at: new Date().toISOString(),
+      };
+
+      const { data: deal, error: dealError } = await supabase
+        .from('deals')
+        .insert(dealPayload)
+        .select()
+        .single();
+
+      if (dealError) throw dealError;
+
+      // Add products to the deal
+      const dealProductsPayload = selectedProducts.map(product => ({
+        deal_id: deal.id,
+        product_id: product.product_id,
+        quantity: product.quantity,
+        unit_price: product.unit_price,
+        total_price: product.total_price,
+        pricing_tier: product.pricing_tier,
+        discount_percent: product.discount_percent,
+      }));
+
+      const { error: productsError } = await supabase
+        .from('deal_products')
+        .insert(dealProductsPayload);
+
+      if (productsError) throw productsError;
+
+      setSuccess(true);
+      
+      // Redirect to deal details after a short delay
+      setTimeout(() => {
+        window.location.href = `/reseller/deals/${deal.id}`;
+      }, 2000);
+
+    } catch (err) {
+      console.error('Error submitting deal:', err);
+      setError(err instanceof Error ? err.message : 'Failed to submit deal');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  if (success) {
+    return (
+      <Card>
+        <CardContent className="p-8 text-center">
+          <div className="h-16 w-16 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
+            <CheckCircle className="h-8 w-8 text-green-600" />
+          </div>
+          <h2 className="text-2xl font-bold text-slate-900 mb-2">Deal Submitted Successfully!</h2>
+          <p className="text-slate-600 mb-4">
+            Your deal registration has been submitted and is now under review.
+          </p>
+          <p className="text-sm text-slate-500">
+            You will be redirected to the deal details page shortly...
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      {/* Error Display */}
+      {error && (
+        <div className="flex items-center gap-2 p-4 bg-red-50 border border-red-200 rounded-lg">
+          <AlertCircle className="h-5 w-5 text-red-600" />
+          <span className="text-red-800">{error}</span>
+        </div>
+      )}
+
+      {/* Deal Information */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <FileText className="h-5 w-5" />
+            Deal Information
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="deal_name">Deal Name *</Label>
+              <Input
+                id="deal_name"
+                placeholder="e.g., Acme Corp Microsoft 365 Migration"
+                value={dealData.deal_name}
+                onChange={(e) => setDealData(prev => ({ ...prev, deal_name: e.target.value }))}
+                required
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="expected_close_date">Expected Close Date</Label>
+              <Input
+                id="expected_close_date"
+                type="date"
+                value={dealData.expected_close_date}
+                onChange={(e) => setDealData(prev => ({ ...prev, expected_close_date: e.target.value }))}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="description">Deal Description</Label>
+            <Textarea
+              id="description"
+              placeholder="Brief description of the deal opportunity..."
+              value={dealData.description}
+              onChange={(e) => setDealData(prev => ({ ...prev, description: e.target.value }))}
+              rows={3}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="priority">Priority</Label>
+              <Select value={dealData.priority} onValueChange={(value: 'low' | 'medium' | 'high' | 'urgent') => setDealData(prev => ({ ...prev, priority: value }))}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="low">Low</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="high">High</SelectItem>
+                  <SelectItem value="urgent">Urgent</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="project_name">Project Name</Label>
+              <Input
+                id="project_name"
+                placeholder="e.g., Digital Transformation Initiative"
+                value={dealData.project_name}
+                onChange={(e) => setDealData(prev => ({ ...prev, project_name: e.target.value }))}
+              />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* End Customer Information */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Building className="h-5 w-5" />
+            End Customer Information
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="end_customer_company">Company Name *</Label>
+              <Input
+                id="end_customer_company"
+                placeholder="e.g., Acme Corporation Ltd"
+                value={customerData.end_customer_company}
+                onChange={(e) => setCustomerData(prev => ({ ...prev, end_customer_company: e.target.value }))}
+                required
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="end_customer_contact_name">Contact Name</Label>
+              <Input
+                id="end_customer_contact_name"
+                placeholder="e.g., John Smith"
+                value={customerData.end_customer_contact_name}
+                onChange={(e) => setCustomerData(prev => ({ ...prev, end_customer_contact_name: e.target.value }))}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="end_customer_email">Contact Email</Label>
+              <Input
+                id="end_customer_email"
+                type="email"
+                placeholder="john.smith@acme.com"
+                value={customerData.end_customer_email}
+                onChange={(e) => setCustomerData(prev => ({ ...prev, end_customer_email: e.target.value }))}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="end_customer_phone">Contact Phone</Label>
+              <Input
+                id="end_customer_phone"
+                placeholder="+44 20 1234 5678"
+                value={customerData.end_customer_phone}
+                onChange={(e) => setCustomerData(prev => ({ ...prev, end_customer_phone: e.target.value }))}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="end_customer_address">Address *</Label>
+            <Textarea
+              id="end_customer_address"
+              placeholder="123 Business Street, London"
+              value={customerData.end_customer_address}
+              onChange={(e) => setCustomerData(prev => ({ ...prev, end_customer_address: e.target.value }))}
+              rows={2}
+              required
+            />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="end_customer_postcode">Postcode *</Label>
+              <Input
+                id="end_customer_postcode"
+                placeholder="SW1A 1AA"
+                value={customerData.end_customer_postcode}
+                onChange={(e) => setCustomerData(prev => ({ ...prev, end_customer_postcode: e.target.value.toUpperCase() }))}
+                required
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="end_customer_country">Country</Label>
+              <Select value={customerData.end_customer_country} onValueChange={(value) => setCustomerData(prev => ({ ...prev, end_customer_country: value }))}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="UK">United Kingdom</SelectItem>
+                  <SelectItem value="IE">Ireland</SelectItem>
+                  <SelectItem value="FR">France</SelectItem>
+                  <SelectItem value="DE">Germany</SelectItem>
+                  <SelectItem value="NL">Netherlands</SelectItem>
+                  <SelectItem value="Other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Product Selection */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Package className="h-5 w-5" />
+            Products & Pricing
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {/* Add Product */}
+          <div className="space-y-2">
+            <Label>Add Product</Label>
+            <Select onValueChange={addProduct}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select a product to add..." />
+              </SelectTrigger>
+              <SelectContent>
+                {products.map((product) => {
+                  const pricing = getCurrentPricing(product);
+                  return (
+                    <SelectItem key={product.id} value={product.id}>
+                      <div className="flex items-center justify-between w-full">
+                        <span>{product.name}</span>
+                        {pricing && (
+                          <span className="text-sm text-slate-500 ml-2">
+                            {formatPrice(pricing.deal_reg_price || pricing.standard_price, pricing.currency)}
+                          </span>
+                        )}
+                      </div>
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Selected Products */}
+          {selectedProducts.length > 0 && (
+            <div className="space-y-3">
+              <h4 className="font-medium text-slate-900">Selected Products</h4>
+              {selectedProducts.map((dealProduct, index) => {
+                const product = products.find(p => p.id === dealProduct.product_id);
+                if (!product) return null;
+
+                return (
+                  <div key={index} className="border rounded-lg p-4 space-y-3">
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <h5 className="font-medium text-slate-900">{product.name}</h5>
+                        <div className="flex items-center gap-2 mt-1">
+                          <Badge variant="outline">{product.sku}</Badge>
+                          {product.category && <Badge variant="outline">{product.category}</Badge>}
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeProduct(index)}
+                        className="text-red-600 hover:text-red-700"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                      <div className="space-y-2">
+                        <Label>Quantity</Label>
+                        <Input
+                          type="number"
+                          min="1"
+                          value={dealProduct.quantity}
+                          onChange={(e) => updateProductQuantity(index, parseInt(e.target.value) || 1)}
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label>Pricing Tier</Label>
+                        <Select
+                          value={dealProduct.pricing_tier}
+                          onValueChange={(value: 'standard' | 'volume' | 'deal_registration') => updateProductTier(index, value)}
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="standard">Standard</SelectItem>
+                            <SelectItem value="volume">Volume</SelectItem>
+                            <SelectItem value="deal_registration">Deal Registration</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label>Unit Price</Label>
+                        <div className="flex items-center gap-2">
+                          <PoundSterling className="h-4 w-4 text-slate-500" />
+                          <span className="font-medium">{formatPrice(dealProduct.unit_price)}</span>
+                          {dealProduct.discount_percent > 0 && (
+                            <Badge variant="outline" className="text-green-600">
+                              -{dealProduct.discount_percent}%
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label>Total Price</Label>
+                        <div className="flex items-center gap-2">
+                          <PoundSterling className="h-4 w-4 text-slate-500" />
+                          <span className="font-bold text-lg">{formatPrice(dealProduct.total_price)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* Total Value */}
+              <div className="border-t pt-4">
+                <div className="flex items-center justify-between text-lg font-bold">
+                  <span>Total Deal Value:</span>
+                  <div className="flex items-center gap-2">
+                    <PoundSterling className="h-5 w-5" />
+                    <span>{formatPrice(getTotalValue())}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Submit Button */}
+      <div className="flex items-center gap-4 pt-6">
+        <Button
+          type="submit"
+          disabled={isLoading || selectedProducts.length === 0}
+          className="flex items-center gap-2"
+          size="lg"
+        >
+          <FileText className="h-5 w-5" />
+          {isLoading ? 'Submitting Deal...' : 'Submit Deal Registration'}
+        </Button>
+
+        <div className="text-sm text-slate-600">
+          {selectedProducts.length === 0 ? (
+            'Add at least one product to submit'
+          ) : (
+            `Ready to submit deal with ${selectedProducts.length} product${selectedProducts.length !== 1 ? 's' : ''}`
+          )}
+        </div>
+      </div>
+    </form>
+  );
+}
