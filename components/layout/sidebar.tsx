@@ -16,7 +16,7 @@ import {
   Clock,
 
   Package,
-  DollarSign,
+  PoundSterling,
   Shield,
   Plus,
   Calculator,
@@ -93,7 +93,7 @@ const navigationItems: NavItem[] = [
   {
     name: "Pricing Management",
     href: "/admin/pricing",
-    icon: DollarSign,
+    icon: PoundSterling,
     roles: ["site_admin"],
   },
 
