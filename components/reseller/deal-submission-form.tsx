@@ -74,14 +74,14 @@ export function DealSubmissionForm({ products, currentUser }: DealSubmissionForm
   const [dealData, setDealData] = useState({
     deal_name: '',
     description: '',
-    expected_close_date: '',
     project_name: '',
+    expected_close_date: '',
+    expected_install_date: '',
     project_description: '',
     project_timeline: '',
     is_government_tender: false,
     is_open_procurement: false,
     tender_reference: '',
-    priority: 'medium' as 'low' | 'medium' | 'high' | 'urgent',
   });
 
   // End customer information
@@ -285,6 +285,7 @@ export function DealSubmissionForm({ products, currentUser }: DealSubmissionForm
         estimated_value: getTotalValue(),
         currency: 'GBP',
         expected_close_date: dealData.expected_close_date || null,
+        expected_install_date: dealData.expected_install_date || null,
         end_customer_company: customerData.end_customer_company.trim(),
         end_customer_contact_name: customerData.end_customer_contact_name.trim() || null,
         end_customer_email: customerData.end_customer_email.trim() || null,
@@ -301,7 +302,8 @@ export function DealSubmissionForm({ products, currentUser }: DealSubmissionForm
         is_government_tender: dealData.is_government_tender,
         is_open_procurement: dealData.is_open_procurement,
         tender_reference: dealData.tender_reference.trim() || null,
-        priority: dealData.priority,
+        eligibility_criteria: eligibilityData.eligibility_criteria,
+        eligibility_details: eligibilityData.eligibility_details.trim() || null,
         status: 'submitted' as const,
         submitted_at: new Date().toISOString(),
       };
@@ -397,12 +399,12 @@ export function DealSubmissionForm({ products, currentUser }: DealSubmissionForm
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="expected_close_date">Expected Close Date</Label>
+              <Label htmlFor="project_name">Project Name</Label>
               <Input
-                id="expected_close_date"
-                type="date"
-                value={dealData.expected_close_date}
-                onChange={(e) => setDealData(prev => ({ ...prev, expected_close_date: e.target.value }))}
+                id="project_name"
+                placeholder="e.g., Digital Transformation Initiative"
+                value={dealData.project_name}
+                onChange={(e) => setDealData(prev => ({ ...prev, project_name: e.target.value }))}
               />
             </div>
           </div>
@@ -420,27 +422,22 @@ export function DealSubmissionForm({ products, currentUser }: DealSubmissionForm
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="priority">Priority</Label>
-              <Select value={dealData.priority} onValueChange={(value: 'low' | 'medium' | 'high' | 'urgent') => setDealData(prev => ({ ...prev, priority: value }))}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="low">Low</SelectItem>
-                  <SelectItem value="medium">Medium</SelectItem>
-                  <SelectItem value="high">High</SelectItem>
-                  <SelectItem value="urgent">Urgent</SelectItem>
-                </SelectContent>
-              </Select>
+              <Label htmlFor="expected_close_date">Expected Close Date</Label>
+              <Input
+                id="expected_close_date"
+                type="date"
+                value={dealData.expected_close_date}
+                onChange={(e) => setDealData(prev => ({ ...prev, expected_close_date: e.target.value }))}
+              />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="project_name">Project Name</Label>
+              <Label htmlFor="expected_install_date">Expected Install Date</Label>
               <Input
-                id="project_name"
-                placeholder="e.g., Digital Transformation Initiative"
-                value={dealData.project_name}
-                onChange={(e) => setDealData(prev => ({ ...prev, project_name: e.target.value }))}
+                id="expected_install_date"
+                type="date"
+                value={dealData.expected_install_date}
+                onChange={(e) => setDealData(prev => ({ ...prev, expected_install_date: e.target.value }))}
               />
             </div>
           </div>
