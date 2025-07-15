@@ -24,6 +24,7 @@ import {
   Percent
 } from "lucide-react";
 import { PricingEditModal } from "./pricing-edit-modal";
+import { BulkPricingModal } from "./bulk-pricing-modal";
 
 interface ProductPricing {
   id: string;
@@ -59,6 +60,7 @@ export function PricingManager({ products }: PricingManagerProps) {
   const [pricingFilter, setPricingFilter] = useState("all");
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [showPricingModal, setShowPricingModal] = useState(false);
+  const [showBulkPricingModal, setShowBulkPricingModal] = useState(false);
 
   // Get unique categories
   const categories = [...new Set(products.map(p => p.category).filter(Boolean))];
@@ -142,6 +144,11 @@ export function PricingManager({ products }: PricingManagerProps) {
     window.location.reload();
   };
 
+  const handleBulkPricingSuccess = () => {
+    // Refresh the page to show updated pricing
+    window.location.reload();
+  };
+
   return (
     <>
       <Card>
@@ -152,7 +159,10 @@ export function PricingManager({ products }: PricingManagerProps) {
               Product Pricing ({filteredProducts.length})
             </CardTitle>
             
-            <Button className="flex items-center gap-2">
+            <Button
+              className="flex items-center gap-2"
+              onClick={() => setShowBulkPricingModal(true)}
+            >
               <TrendingUp className="h-4 w-4" />
               Bulk Price Update
             </Button>
@@ -340,6 +350,15 @@ export function PricingManager({ products }: PricingManagerProps) {
           product={editingProduct}
           onClose={handleClosePricingModal}
           onSuccess={handlePricingSuccess}
+        />
+      )}
+
+      {/* Bulk Pricing Modal */}
+      {showBulkPricingModal && (
+        <BulkPricingModal
+          products={filteredProducts}
+          onClose={() => setShowBulkPricingModal(false)}
+          onSuccess={handleBulkPricingSuccess}
         />
       )}
     </>

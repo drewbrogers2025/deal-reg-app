@@ -22,7 +22,7 @@ import {
   Filter,
   PoundSterling
 } from "lucide-react";
-// import { ProductForm } from "./product-form";
+import { ProductFormModal } from "./product-form-modal";
 
 interface Product {
   id: string;
@@ -55,8 +55,7 @@ export function ProductCatalogManager({ products, categories }: ProductCatalogMa
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [showProductForm, setShowProductForm] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [showAddProductModal, setShowAddProductModal] = useState(false);
 
   // Filter products based on search and filters
   const filteredProducts = products.filter(product => {
@@ -105,18 +104,17 @@ export function ProductCatalogManager({ products, categories }: ProductCatalogMa
   };
 
   const handleAddProduct = () => {
-    setEditingProduct(null);
-    setShowProductForm(true);
+    setShowAddProductModal(true);
+  };
+
+  const handleAddProductSuccess = () => {
+    // Refresh the page to show the new product
+    window.location.reload();
   };
 
   const handleEditProduct = (product: Product) => {
-    setEditingProduct(product);
-    setShowProductForm(true);
-  };
-
-  const handleCloseForm = () => {
-    setShowProductForm(false);
-    setEditingProduct(null);
+    // TODO: Implement edit product functionality
+    console.log('Edit product:', product);
   };
 
   return (
@@ -284,19 +282,12 @@ export function ProductCatalogManager({ products, categories }: ProductCatalogMa
         </CardContent>
       </Card>
 
-      {/* Product Form Modal - TODO: Implement */}
-      {showProductForm && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <h2 className="text-xl font-bold mb-4">
-              {editingProduct ? 'Edit Product' : 'Add New Product'}
-            </h2>
-            <p className="text-slate-600 mb-4">
-              Product form will be implemented next. For now, you can add products manually in the database.
-            </p>
-            <Button onClick={handleCloseForm}>Close</Button>
-          </div>
-        </div>
+      {/* Add Product Modal */}
+      {showAddProductModal && (
+        <ProductFormModal
+          onClose={() => setShowAddProductModal(false)}
+          onSuccess={handleAddProductSuccess}
+        />
       )}
     </>
   );
