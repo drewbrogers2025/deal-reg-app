@@ -119,25 +119,45 @@ export function DealSubmissionForm({ products, currentUser }: DealSubmissionForm
     ) || product.pricing[0];
   };
 
-  const calculatePrice = (product: Product, quantity: number, tier: 'standard' | 'volume' | 'deal_registration') => {
+  const calculatePrice = (product: Product, quantity: number) => {
     const pricing = getCurrentPricing(product);
-    if (!pricing) return { unit_price: 0, total_price: 0, discount_percent: 0 };
+    if (!pricing) return {
+      unit_price: 0,
+      total_price: 0,
+      discount_percent: 0,
+      pricing_tier: 'standard' as const,
+      deal_reg_available: false,
+      deal_reg_price: 0,
+      deal_reg_savings: 0
+    };
 
+    // Determine pricing tier based on quantity
     let unit_price = pricing.standard_price;
+    let pricing_tier: 'standard' | 'volume' | 'deal_registration' = 'standard';
     let discount_percent = 0;
 
-    if (tier === 'volume' && pricing.volume_price) {
+    // Volume pricing for 10+ units
+    if (quantity >= 10 && pricing.volume_price) {
       unit_price = pricing.volume_price;
+      pricing_tier = 'volume';
       discount_percent = ((pricing.standard_price - pricing.volume_price) / pricing.standard_price) * 100;
-    } else if (tier === 'deal_registration' && pricing.deal_reg_price) {
-      unit_price = pricing.deal_reg_price;
-      discount_percent = ((pricing.standard_price - pricing.deal_reg_price) / pricing.standard_price) * 100;
     }
+
+    // Calculate deal reg potential savings
+    const deal_reg_available = !!pricing.deal_reg_price;
+    const deal_reg_price = pricing.deal_reg_price || 0;
+    const deal_reg_savings = deal_reg_available
+      ? ((unit_price - deal_reg_price) / unit_price) * 100
+      : 0;
 
     return {
       unit_price,
       total_price: unit_price * quantity,
       discount_percent: Math.round(discount_percent * 10) / 10,
+      pricing_tier,
+      deal_reg_available,
+      deal_reg_price,
+      deal_reg_savings: Math.round(deal_reg_savings * 10) / 10,
     };
   };
 
@@ -151,14 +171,14 @@ export function DealSubmissionForm({ products, currentUser }: DealSubmissionForm
       return;
     }
 
-    const pricing = calculatePrice(product, 1, 'deal_registration');
-    
+    const pricing = calculatePrice(product, 1);
+
     const newProduct: DealProduct = {
       product_id: productId,
       quantity: 1,
       unit_price: pricing.unit_price,
       total_price: pricing.total_price,
-      pricing_tier: 'deal_registration',
+      pricing_tier: pricing.pricing_tier,
       discount_percent: pricing.discount_percent,
     };
 
@@ -173,33 +193,20 @@ export function DealSubmissionForm({ products, currentUser }: DealSubmissionForm
     const product = products.find(p => p.id === updated[index].product_id);
     if (!product) return;
 
-    const pricing = calculatePrice(product, quantity, updated[index].pricing_tier);
+    const pricing = calculatePrice(product, quantity);
     updated[index] = {
       ...updated[index],
       quantity,
       unit_price: pricing.unit_price,
       total_price: pricing.total_price,
-    };
-
-    setSelectedProducts(updated);
-  };
-
-  const updateProductTier = (index: number, tier: 'standard' | 'volume' | 'deal_registration') => {
-    const updated = [...selectedProducts];
-    const product = products.find(p => p.id === updated[index].product_id);
-    if (!product) return;
-
-    const pricing = calculatePrice(product, updated[index].quantity, tier);
-    updated[index] = {
-      ...updated[index],
-      pricing_tier: tier,
-      unit_price: pricing.unit_price,
-      total_price: pricing.total_price,
+      pricing_tier: pricing.pricing_tier,
       discount_percent: pricing.discount_percent,
     };
 
     setSelectedProducts(updated);
   };
+
+
 
   const removeProduct = (index: number) => {
     const updated = selectedProducts.filter((_, i) => i !== index);
@@ -569,7 +576,7 @@ export function DealSubmissionForm({ products, currentUser }: DealSubmissionForm
                       </Button>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <div className="space-y-2">
                         <Label>Quantity</Label>
                         <Input
@@ -578,34 +585,27 @@ export function DealSubmissionForm({ products, currentUser }: DealSubmissionForm
                           value={dealProduct.quantity}
                           onChange={(e) => updateProductQuantity(index, parseInt(e.target.value) || 1)}
                         />
+                        <p className="text-xs text-slate-500">
+                          {dealProduct.quantity < 10 ? 'Standard pricing (1-9 units)' : 'Volume pricing (10+ units)'}
+                        </p>
                       </div>
 
                       <div className="space-y-2">
-                        <Label>Pricing Tier</Label>
-                        <Select
-                          value={dealProduct.pricing_tier}
-                          onValueChange={(value: 'standard' | 'volume' | 'deal_registration') => updateProductTier(index, value)}
-                        >
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="standard">Standard</SelectItem>
-                            <SelectItem value="volume">Volume</SelectItem>
-                            <SelectItem value="deal_registration">Deal Registration</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label>Unit Price</Label>
-                        <div className="flex items-center gap-2">
-                          <PoundSterling className="h-4 w-4 text-slate-500" />
-                          <span className="font-medium">{formatPrice(dealProduct.unit_price)}</span>
-                          {dealProduct.discount_percent > 0 && (
-                            <Badge variant="outline" className="text-green-600">
-                              -{dealProduct.discount_percent}%
+                        <Label>Current Price</Label>
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <PoundSterling className="h-4 w-4 text-slate-500" />
+                            <span className="font-medium">{formatPrice(dealProduct.unit_price)}</span>
+                            <Badge variant="outline" className={
+                              dealProduct.pricing_tier === 'volume' ? 'text-purple-600' : 'text-blue-600'
+                            }>
+                              {dealProduct.pricing_tier === 'volume' ? 'Volume' : 'Standard'}
                             </Badge>
+                          </div>
+                          {dealProduct.discount_percent > 0 && (
+                            <p className="text-xs text-green-600">
+                              {dealProduct.discount_percent}% volume discount applied
+                            </p>
                           )}
                         </div>
                       </div>
@@ -618,6 +618,37 @@ export function DealSubmissionForm({ products, currentUser }: DealSubmissionForm
                         </div>
                       </div>
                     </div>
+
+                    {/* Deal Registration Pricing Info */}
+                    {(() => {
+                      const product = products.find(p => p.id === dealProduct.product_id);
+                      const pricing = calculatePrice(product!, dealProduct.quantity);
+
+                      if (pricing.deal_reg_available) {
+                        return (
+                          <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                            <div className="flex items-start gap-2">
+                              <AlertCircle className="h-4 w-4 text-amber-600 mt-0.5" />
+                              <div className="flex-1">
+                                <h6 className="font-medium text-amber-900">Deal Registration Pricing Available</h6>
+                                <div className="flex items-center gap-4 mt-1 text-sm">
+                                  <span className="text-amber-700">
+                                    Deal Reg Price: <span className="line-through">{formatPrice(pricing.deal_reg_price)}</span>
+                                  </span>
+                                  <Badge variant="outline" className="text-amber-700">
+                                    Additional {pricing.deal_reg_savings}% savings
+                                  </Badge>
+                                </div>
+                                <p className="text-xs text-amber-600 mt-1">
+                                  Deal registration pricing pending approval after submission
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      }
+                      return null;
+                    })()}
                   </div>
                 );
               })}
