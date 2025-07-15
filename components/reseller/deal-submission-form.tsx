@@ -304,6 +304,7 @@ export function DealSubmissionForm({ products, currentUser }: DealSubmissionForm
         tender_reference: dealData.tender_reference.trim() || null,
         eligibility_criteria: eligibilityData.eligibility_criteria,
         eligibility_details: eligibilityData.eligibility_details.trim() || null,
+        priority: null, // Set to null since we removed priority from the form
         status: 'submitted' as const,
         submitted_at: new Date().toISOString(),
       };
@@ -333,8 +334,51 @@ export function DealSubmissionForm({ products, currentUser }: DealSubmissionForm
 
       if (productsError) throw productsError;
 
+      // Upload supporting documents if any
+      if (eligibilityData.supporting_documents.length > 0) {
+        for (const file of eligibilityData.supporting_documents) {
+          try {
+            // Upload file to Supabase storage
+            const fileExt = file.name.split('.').pop();
+            const fileName = `${deal.id}/${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
+
+            const { error: uploadError } = await supabase.storage
+              .from('deal-attachments')
+              .upload(fileName, file);
+
+            if (uploadError) {
+              console.error('File upload error:', uploadError);
+              // Continue with other files even if one fails
+              continue;
+            }
+
+            // Create attachment record
+            const { error: attachmentError } = await supabase
+              .from('deal_attachments')
+              .insert({
+                deal_id: deal.id,
+                filename: fileName,
+                original_filename: file.name,
+                file_size: file.size,
+                mime_type: file.type,
+                storage_path: fileName,
+                category: 'proof_of_eligibility',
+                description: 'Supporting evidence for deal registration eligibility',
+                uploaded_by: currentUser.id,
+              });
+
+            if (attachmentError) {
+              console.error('Attachment record error:', attachmentError);
+            }
+          } catch (fileError) {
+            console.error('Error processing file:', file.name, fileError);
+            // Continue with other files
+          }
+        }
+      }
+
       setSuccess(true);
-      
+
       // Redirect to deal details after a short delay
       setTimeout(() => {
         window.location.href = `/reseller/deals/${deal.id}`;
