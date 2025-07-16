@@ -68,19 +68,25 @@ const navigationItems: NavItem[] = [
     roles: ["site_admin", "staff"],
   },
 
-  // Deal Management (Admin)
+  // Deal Management (Admin & Staff)
   {
     name: "All Deals",
     href: "/admin/deals",
     icon: FileText,
-    roles: ["site_admin", "staff"],
+    roles: ["site_admin"],
+  },
+  {
+    name: "Submit New Deal",
+    href: "/admin/deals/new",
+    icon: Plus,
+    roles: ["site_admin"],
   },
   {
     name: "Conflict Resolution",
     href: "/admin/conflicts",
     icon: AlertTriangle,
     badge: 3, // Dynamic
-    roles: ["site_admin", "staff"],
+    roles: ["site_admin"],
   },
 
   // Product Management (Admin)
@@ -100,7 +106,7 @@ const navigationItems: NavItem[] = [
   // === STAFF NAVIGATION ===
   // Deal Management (Staff)
   {
-    name: "My Assigned Deals",
+    name: "Deal Reviews",
     href: "/staff/deals",
     icon: FileText,
     roles: ["staff"],
@@ -112,96 +118,25 @@ const navigationItems: NavItem[] = [
     roles: ["staff"],
   },
   {
-    name: "Pending Reviews",
-    href: "/staff/reviews",
-    icon: Clock,
-    badge: 4, // Dynamic
-    roles: ["staff"],
-  },
-  {
-    name: "Recently Approved",
-    href: "/staff/deals/approved",
-    icon: CheckCircle2,
+    name: "Conflict Resolution",
+    href: "/staff/conflicts",
+    icon: AlertTriangle,
+    badge: 3, // Dynamic
     roles: ["staff"],
   },
 
-  // Reseller Support (Staff)
+  // User Management (Staff)
   {
-    name: "My Resellers",
-    href: "/staff/resellers",
+    name: "User Management",
+    href: "/admin/users",
     icon: Users,
     roles: ["staff"],
   },
   {
-    name: "Approve Applications",
+    name: "Pending Approvals",
     href: "/admin/approvals",
     icon: Clock,
-    roles: ["staff"],
-  },
-  {
-    name: "Communication Log",
-    href: "/staff/communication",
-    icon: Phone,
-    roles: ["staff"],
-  },
-
-  // Pricing Tools (Staff)
-  {
-    name: "Price Calculator",
-    href: "/staff/pricing/calculator",
-    icon: Calculator,
-    roles: ["staff"],
-  },
-  {
-    name: "Override Requests",
-    href: "/staff/pricing/overrides",
-    icon: Edit,
-    roles: ["staff"],
-  },
-  {
-    name: "Volume Pricing",
-    href: "/staff/pricing/volume",
-    icon: TrendingUp,
-    roles: ["staff"],
-  },
-
-  // My Reports (Staff)
-  {
-    name: "Deal Performance",
-    href: "/staff/reports/deals",
-    icon: BarChart3,
-    roles: ["staff"],
-  },
-  {
-    name: "Reseller Activity",
-    href: "/staff/reports/resellers",
-    icon: BarChart3,
-    roles: ["staff"],
-  },
-  {
-    name: "Monthly Summary",
-    href: "/staff/reports/monthly",
-    icon: BarChart3,
-    roles: ["staff"],
-  },
-
-  // Tools (Staff)
-  {
-    name: "Product Catalog",
-    href: "/staff/tools/products",
-    icon: Package,
-    roles: ["staff"],
-  },
-  {
-    name: "Territory Map",
-    href: "/staff/tools/territory",
-    icon: BarChart3,
-    roles: ["staff"],
-  },
-  {
-    name: "Contact Directory",
-    href: "/staff/tools/contacts",
-    icon: Phone,
+    badge: 5, // Dynamic
     roles: ["staff"],
   },
 
@@ -381,30 +316,15 @@ export function Sidebar({ userRole, className }: SidebarProps) {
           title: "Deal Management",
           items: filteredItems.filter(item =>
             item.href.includes("/staff/deals") ||
-            item.href.includes("/staff/reviews")
+            item.href.includes("/staff/conflicts")
           ),
         },
         {
-          title: "Reseller Support",
+          title: "User Management",
           items: filteredItems.filter(item =>
-            item.href.includes("/staff/resellers") ||
-            item.href.includes("/staff/communication") ||
-            (item.href.includes("/admin/approvals") && item.name === "Approve Applications")
+            item.href.includes("/admin/users") ||
+            item.href.includes("/admin/approvals")
           ),
-        },
-        {
-          title: "Pricing Tools",
-          items: filteredItems.filter(item =>
-            item.href.includes("/staff/pricing")
-          ),
-        },
-        {
-          title: "My Reports",
-          items: filteredItems.filter(item => item.href.includes("/staff/reports")),
-        },
-        {
-          title: "Tools",
-          items: filteredItems.filter(item => item.href.includes("/staff/tools")),
         },
       ];
     } else { // reseller
