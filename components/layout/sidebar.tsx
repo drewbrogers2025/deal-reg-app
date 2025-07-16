@@ -125,6 +125,14 @@ const navigationItems: NavItem[] = [
     roles: ["staff"],
   },
 
+  // Pricing Tools (Staff)
+  {
+    name: "Pricing Calculator",
+    href: "/staff/pricing/calculator",
+    icon: Calculator,
+    roles: ["staff"],
+  },
+
   // User Management (Staff)
   {
     name: "User Management",
@@ -317,6 +325,12 @@ export function Sidebar({ userRole, className }: SidebarProps) {
           items: filteredItems.filter(item =>
             item.href.includes("/staff/deals") ||
             item.href.includes("/staff/conflicts")
+          ),
+        },
+        {
+          title: "Pricing Tools",
+          items: filteredItems.filter(item =>
+            item.href.includes("/staff/pricing")
           ),
         },
         {
