@@ -22,6 +22,18 @@ export interface ConflictDetectionResult {
   recommendations: string[];
 }
 
+export interface DealConflict {
+  id: string;
+  deal_1_id: string;
+  deal_2_id: string;
+  conflict_type: string;
+  confidence_score: number;
+  resolution_status: string;
+  detected_at: string;
+  resolved_at?: string;
+  resolution_notes?: string;
+}
+
 export class ConflictDetectionService {
   /**
    * Detect potential conflicts for a new deal submission
@@ -342,5 +354,50 @@ export class ConflictDetectionService {
     }
 
     return recommendations;
+  }
+
+  /**
+   * Get all conflicts for a specific deal
+   */
+  async getConflictsForDeal(dealId: string): Promise<DealConflict[]> {
+    const supabase = await createClient();
+
+    // Get conflicts where this deal is involved
+    const { data: conflicts, error } = await supabase
+      .from('deal_conflicts')
+      .select(`
+        id,
+        deal_1_id,
+        deal_2_id,
+        conflict_type,
+        confidence_score,
+        resolution_status,
+        detected_at,
+        resolved_at,
+        resolution_notes,
+        deal_1:deals!deal_conflicts_deal_1_id_fkey(
+          id,
+          deal_name,
+          end_customer_company,
+          estimated_value,
+          status
+        ),
+        deal_2:deals!deal_conflicts_deal_2_id_fkey(
+          id,
+          deal_name,
+          end_customer_company,
+          estimated_value,
+          status
+        )
+      `)
+      .or(`deal_1_id.eq.${dealId},deal_2_id.eq.${dealId}`)
+      .eq('resolution_status', 'pending');
+
+    if (error) {
+      console.error('Error fetching conflicts for deal:', error);
+      return [];
+    }
+
+    return conflicts || [];
   }
 }

@@ -17,14 +17,16 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { 
-  Eye, 
-  Edit, 
-  MoreHorizontal, 
+import {
+  Eye,
+  Edit,
+  MoreHorizontal,
   Calendar,
   Building,
   PoundSterling,
-  User
+  User,
+  AlertTriangle,
+  Shield
 } from "lucide-react";
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
@@ -129,6 +131,7 @@ export function DealsTable({ deals, userRole, showActions = true }: DealsTablePr
             <TableHead>Customer</TableHead>
             <TableHead>Value</TableHead>
             <TableHead>Status</TableHead>
+            {userRole !== 'reseller' && <TableHead>Conflicts</TableHead>}
             <TableHead>Expected Close</TableHead>
             {userRole !== 'reseller' && <TableHead>Reseller</TableHead>}
             <TableHead>Submitted</TableHead>
@@ -176,7 +179,28 @@ export function DealsTable({ deals, userRole, showActions = true }: DealsTablePr
               <TableCell>
                 {getStatusBadge(deal.status)}
               </TableCell>
-              
+
+              {userRole !== 'reseller' && (
+                <TableCell>
+                  {deal.conflict_count && deal.conflict_count > 0 ? (
+                    <div className="flex items-center gap-1">
+                      <AlertTriangle className={`h-4 w-4 ${deal.has_high_risk_conflicts ? 'text-red-500' : 'text-orange-500'}`} />
+                      <Badge
+                        variant="outline"
+                        className={`text-xs ${deal.has_high_risk_conflicts ? 'border-red-200 text-red-700' : 'border-orange-200 text-orange-700'}`}
+                      >
+                        {deal.conflict_count} conflict{deal.conflict_count !== 1 ? 's' : ''}
+                      </Badge>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1">
+                      <Shield className="h-4 w-4 text-green-500" />
+                      <span className="text-xs text-green-600">Clear</span>
+                    </div>
+                  )}
+                </TableCell>
+              )}
+
               <TableCell>
                 <div className="flex items-center gap-2">
                   <Calendar className="h-4 w-4 text-gray-400" />

@@ -55,6 +55,10 @@ export interface DealWithDetails {
   assigned_reviewer?: {
     email: string;
   };
+
+  // Conflict information
+  conflict_count?: number;
+  has_high_risk_conflicts?: boolean;
   products?: DealProduct[];
   attachments?: DealAttachment[];
 }
