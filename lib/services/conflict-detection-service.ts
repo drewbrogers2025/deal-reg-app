@@ -205,11 +205,11 @@ export class ConflictDetectionService {
     const supabase = await createClient();
 
     try {
-      // Start with a simple query to get basic conflict data
+      // Get basic conflict data
       const { data: conflictsData, error: conflictsError } = await supabase
         .from('deal_conflicts')
         .select('*')
-        .in('resolution_status', ['pending', 'under_review'])
+        .eq('resolution_status', 'pending')
         .order('created_at', { ascending: false });
 
       if (conflictsError) {
@@ -221,7 +221,7 @@ export class ConflictDetectionService {
         return [];
       }
 
-      // Get all deal IDs involved in conflicts
+      // Get all deal IDs
       const dealIds = new Set<string>();
       conflictsData.forEach(conflict => {
         dealIds.add(conflict.primary_deal_id);
@@ -231,7 +231,7 @@ export class ConflictDetectionService {
       // Get deal information
       const { data: deals, error: dealsError } = await supabase
         .from('deals')
-        .select('id, deal_name, reseller_id, end_customer_company, estimated_value')
+        .select('id, deal_name, reseller_id, end_customer_company, estimated_value, status, eligibility_criteria, eligibility_details')
         .in('id', Array.from(dealIds));
 
       if (dealsError) {
@@ -245,7 +245,7 @@ export class ConflictDetectionService {
         dealMap.set(deal.id, deal);
       });
 
-      // Get reseller information
+      // Get reseller IDs
       const resellerIds = new Set<string>();
       deals?.forEach(deal => {
         if (deal.reseller_id) {
@@ -253,35 +253,35 @@ export class ConflictDetectionService {
         }
       });
 
-      // Get reseller data
+      // Get reseller and profile data
       const resellerMap = new Map();
       if (resellerIds.size > 0) {
-        const { data: resellers, error: resellersError } = await supabase
+        // Get users
+        const { data: users } = await supabase
           .from('users')
           .select('id, email')
           .in('id', Array.from(resellerIds));
 
-        if (!resellersError && resellers) {
-          const { data: profiles, error: profilesError } = await supabase
-            .from('user_profiles')
-            .select('user_id, company_name')
-            .in('user_id', Array.from(resellerIds));
+        // Get profiles
+        const { data: profiles } = await supabase
+          .from('user_profiles')
+          .select('user_id, company_name')
+          .in('user_id', Array.from(resellerIds));
 
-          const profileMap = new Map();
-          if (!profilesError && profiles) {
-            profiles.forEach(profile => {
-              profileMap.set(profile.user_id, profile);
-            });
-          }
+        // Create profile map
+        const profileMap = new Map();
+        profiles?.forEach(profile => {
+          profileMap.set(profile.user_id, profile);
+        });
 
-          resellers.forEach(reseller => {
-            const profile = profileMap.get(reseller.id);
-            resellerMap.set(reseller.id, {
-              ...reseller,
-              profile: profile ? [profile] : []
-            });
+        // Create reseller map
+        users?.forEach(user => {
+          const profile = profileMap.get(user.id);
+          resellerMap.set(user.id, {
+            email: user.email,
+            profile: profile ? [profile] : []
           });
-        }
+        });
       }
 
       // Enhance conflicts with deal and reseller data

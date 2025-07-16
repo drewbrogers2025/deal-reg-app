@@ -33,6 +33,9 @@ interface ConflictData {
     reseller_id: string;
     end_customer_company: string;
     estimated_value: number;
+    status?: string;
+    eligibility_criteria?: string[] | string;
+    eligibility_details?: string;
     reseller: {
       profile: Array<{
         company_name: string;
@@ -44,6 +47,9 @@ interface ConflictData {
     reseller_id: string;
     end_customer_company: string;
     estimated_value: number;
+    status?: string;
+    eligibility_criteria?: string[] | string;
+    eligibility_details?: string;
     reseller: {
       profile: Array<{
         company_name: string;
@@ -69,8 +75,8 @@ export function ConflictsList({ conflicts, userRole }: ConflictsListProps) {
   };
 
   const getRiskLevel = (score: number): { level: string; color: string } => {
-    if (score >= 70) return { level: 'High Risk', color: 'bg-red-100 text-red-800' };
-    if (score >= 50) return { level: 'Medium Risk', color: 'bg-orange-100 text-orange-800' };
+    if (score >= 0.7) return { level: 'High Risk', color: 'bg-red-100 text-red-800' };
+    if (score >= 0.5) return { level: 'Medium Risk', color: 'bg-orange-100 text-orange-800' };
     return { level: 'Low Risk', color: 'bg-yellow-100 text-yellow-800' };
   };
 
@@ -121,7 +127,7 @@ export function ConflictsList({ conflicts, userRole }: ConflictsListProps) {
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge className={riskLevel.color}>
-                    {riskLevel.level} ({conflict.confidence_score}%)
+                    {riskLevel.level} ({Math.round(conflict.confidence_score * 100)}%)
                   </Badge>
                   {getStatusBadge(conflict.resolution_status)}
                 </div>
@@ -133,11 +139,20 @@ export function ConflictsList({ conflicts, userRole }: ConflictsListProps) {
               <div>
                 <h4 className="font-medium text-gray-900 mb-2">Conflict Reasons</h4>
                 <div className="flex flex-wrap gap-2">
-                  {conflict.match_criteria.reasons.map((reason, index) => (
-                    <Badge key={index} variant="outline" className="text-xs">
-                      {reason}
-                    </Badge>
-                  ))}
+                  {conflict.match_criteria && typeof conflict.match_criteria === 'object' ?
+                    Object.entries(conflict.match_criteria as Record<string, unknown>)
+                      .filter(([, value]) => Boolean(value))
+                      .map(([key], index) => (
+                        <Badge key={index} variant="outline" className="text-xs">
+                          {key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                        </Badge>
+                      ))
+                    : (
+                      <Badge variant="outline" className="text-xs">
+                        {conflict.conflict_type.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                      </Badge>
+                    )
+                  }
                 </div>
               </div>
 
@@ -146,7 +161,9 @@ export function ConflictsList({ conflicts, userRole }: ConflictsListProps) {
                 {/* Primary Deal */}
                 <div className="border rounded-lg p-4 bg-blue-50">
                   <div className="flex items-center justify-between mb-3">
-                    <h4 className="font-medium text-blue-900">Deal A</h4>
+                    <h4 className="font-medium text-blue-900">
+                      {conflict.primary_deal?.reseller?.profile?.[0]?.company_name || 'Unknown Reseller'}
+                    </h4>
                     <Link href={`/admin/deals/${conflict.primary_deal_id}`}>
                       <Button variant="outline" size="sm">
                         <Eye className="h-3 w-3 mr-1" />
@@ -180,13 +197,46 @@ export function ConflictsList({ conflicts, userRole }: ConflictsListProps) {
                         {conflict.primary_deal.reseller?.profile?.[0]?.company_name || 'Unknown'}
                       </span>
                     </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">Status:</span>
+                      <Badge variant="outline" className="text-xs">
+                        {conflict.primary_deal.status?.replace('_', ' ').toUpperCase() || 'Unknown'}
+                      </Badge>
+                    </div>
+
+                    {conflict.primary_deal.eligibility_criteria && (
+                      <div>
+                        <span className="font-medium">Eligibility:</span>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {Array.isArray(conflict.primary_deal.eligibility_criteria) ?
+                            conflict.primary_deal.eligibility_criteria.map((criteria, idx) => (
+                              <Badge key={idx} variant="secondary" className="text-xs">
+                                {criteria}
+                              </Badge>
+                            )) : (
+                              <Badge variant="secondary" className="text-xs">
+                                {conflict.primary_deal.eligibility_criteria}
+                              </Badge>
+                            )
+                          }
+                        </div>
+                        {conflict.primary_deal.eligibility_details && (
+                          <p className="text-xs text-gray-600 mt-1">
+                            {conflict.primary_deal.eligibility_details}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 
                 {/* Conflicting Deal */}
                 <div className="border rounded-lg p-4 bg-red-50">
                   <div className="flex items-center justify-between mb-3">
-                    <h4 className="font-medium text-red-900">Deal B</h4>
+                    <h4 className="font-medium text-red-900">
+                      {conflict.conflicting_deal?.reseller?.profile?.[0]?.company_name || 'Unknown Reseller'}
+                    </h4>
                     <Link href={`/admin/deals/${conflict.conflicting_deal_id}`}>
                       <Button variant="outline" size="sm">
                         <Eye className="h-3 w-3 mr-1" />
@@ -220,6 +270,37 @@ export function ConflictsList({ conflicts, userRole }: ConflictsListProps) {
                         {conflict.conflicting_deal.reseller?.profile?.[0]?.company_name || 'Unknown'}
                       </span>
                     </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">Status:</span>
+                      <Badge variant="outline" className="text-xs">
+                        {conflict.conflicting_deal.status?.replace('_', ' ').toUpperCase() || 'Unknown'}
+                      </Badge>
+                    </div>
+
+                    {conflict.conflicting_deal.eligibility_criteria && (
+                      <div>
+                        <span className="font-medium">Eligibility:</span>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {Array.isArray(conflict.conflicting_deal.eligibility_criteria) ?
+                            conflict.conflicting_deal.eligibility_criteria.map((criteria, idx) => (
+                              <Badge key={idx} variant="secondary" className="text-xs">
+                                {criteria}
+                              </Badge>
+                            )) : (
+                              <Badge variant="secondary" className="text-xs">
+                                {conflict.conflicting_deal.eligibility_criteria}
+                              </Badge>
+                            )
+                          }
+                        </div>
+                        {conflict.conflicting_deal.eligibility_details && (
+                          <p className="text-xs text-gray-600 mt-1">
+                            {conflict.conflicting_deal.eligibility_details}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
