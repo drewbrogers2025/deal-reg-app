@@ -159,13 +159,20 @@ export class DealService {
     query = query.order('created_at', { ascending: false });
 
     const { data, error } = await query;
-    
+
     if (error) {
       console.error('Error fetching deals:', error);
       return [];
     }
 
-    return data || [];
+    const deals = data || [];
+
+    // Add conflict information for admin and staff users
+    if (user.user_role === 'site_admin' || user.user_role === 'staff') {
+      return await this.addConflictInfo(deals);
+    }
+
+    return deals;
   }
 
   async getDealById(dealId: string, user: UserWithProfile): Promise<DealWithDetails | null> {
@@ -333,5 +340,61 @@ export class DealService {
       case 'cancelled': return '🚫';
       default: return '❓';
     }
+  }
+
+  /**
+   * Add conflict information to deals
+   */
+  private async addConflictInfo(deals: DealWithDetails[]): Promise<DealWithDetails[]> {
+    if (deals.length === 0) return deals;
+
+    const supabase = await createClient();
+    const dealIds = deals.map(d => d.id);
+
+    // Get conflict counts for all deals
+    const { data: conflicts, error } = await supabase
+      .from('deal_conflicts')
+      .select('primary_deal_id, conflicting_deal_id, confidence_score')
+      .or(`primary_deal_id.in.(${dealIds.join(',')}),conflicting_deal_id.in.(${dealIds.join(',')})`)
+      .eq('resolution_status', 'pending');
+
+    if (error) {
+      console.error('Error fetching conflict info:', error);
+      return deals;
+    }
+
+    // Create conflict map
+    const conflictMap = new Map<string, { count: number; hasHighRisk: boolean }>();
+
+    conflicts?.forEach(conflict => {
+      const primaryId = conflict.primary_deal_id;
+      const conflictingId = conflict.conflicting_deal_id;
+      const isHighRisk = conflict.confidence_score >= 0.7;
+
+      // Update primary deal
+      if (dealIds.includes(primaryId)) {
+        const existing = conflictMap.get(primaryId) || { count: 0, hasHighRisk: false };
+        conflictMap.set(primaryId, {
+          count: existing.count + 1,
+          hasHighRisk: existing.hasHighRisk || isHighRisk
+        });
+      }
+
+      // Update conflicting deal
+      if (dealIds.includes(conflictingId)) {
+        const existing = conflictMap.get(conflictingId) || { count: 0, hasHighRisk: false };
+        conflictMap.set(conflictingId, {
+          count: existing.count + 1,
+          hasHighRisk: existing.hasHighRisk || isHighRisk
+        });
+      }
+    });
+
+    // Add conflict info to deals
+    return deals.map(deal => ({
+      ...deal,
+      conflict_count: conflictMap.get(deal.id)?.count || 0,
+      has_high_risk_conflicts: conflictMap.get(deal.id)?.hasHighRisk || false
+    }));
   }
 }

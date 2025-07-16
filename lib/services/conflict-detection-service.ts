@@ -24,12 +24,12 @@ export interface ConflictDetectionResult {
 
 export interface DealConflict {
   id: string;
-  deal_1_id: string;
-  deal_2_id: string;
+  primary_deal_id: string;
+  conflicting_deal_id: string;
   conflict_type: string;
   confidence_score: number;
   resolution_status: string;
-  detected_at: string;
+  created_at: string;
   resolved_at?: string;
   resolution_notes?: string;
 }
@@ -212,19 +212,13 @@ export class ConflictDetectionService {
           deal_name,
           reseller_id,
           end_customer_company,
-          estimated_value,
-          reseller:users!deals_reseller_id_fkey(
-            profile:user_profiles(company_name)
-          )
+          estimated_value
         ),
         conflicting_deal:deals!deal_conflicts_conflicting_deal_id_fkey(
           deal_name,
           reseller_id,
           end_customer_company,
-          estimated_value,
-          reseller:users!deals_reseller_id_fkey(
-            profile:user_profiles(company_name)
-          )
+          estimated_value
         )
       `)
       .in('resolution_status', ['pending', 'under_review']);
@@ -367,30 +361,16 @@ export class ConflictDetectionService {
       .from('deal_conflicts')
       .select(`
         id,
-        deal_1_id,
-        deal_2_id,
+        primary_deal_id,
+        conflicting_deal_id,
         conflict_type,
         confidence_score,
         resolution_status,
-        detected_at,
+        created_at,
         resolved_at,
-        resolution_notes,
-        deal_1:deals!deal_conflicts_deal_1_id_fkey(
-          id,
-          deal_name,
-          end_customer_company,
-          estimated_value,
-          status
-        ),
-        deal_2:deals!deal_conflicts_deal_2_id_fkey(
-          id,
-          deal_name,
-          end_customer_company,
-          estimated_value,
-          status
-        )
+        resolution_notes
       `)
-      .or(`deal_1_id.eq.${dealId},deal_2_id.eq.${dealId}`)
+      .or(`primary_deal_id.eq.${dealId},conflicting_deal_id.eq.${dealId}`)
       .eq('resolution_status', 'pending');
 
     if (error) {
