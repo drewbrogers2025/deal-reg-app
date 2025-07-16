@@ -12,9 +12,27 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { 
-  Search, 
-  Plus, 
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Search,
+  Plus,
   Package,
   Edit,
   Trash2,
@@ -23,6 +41,7 @@ import {
   PoundSterling
 } from "lucide-react";
 import { ProductFormModal } from "./product-form-modal";
+import { createClient } from "@/lib/supabase/client";
 
 interface Product {
   id: string;
@@ -56,6 +75,10 @@ export function ProductCatalogManager({ products, categories }: ProductCatalogMa
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [showAddProductModal, setShowAddProductModal] = useState(false);
+  const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Filter products based on search and filters
   const filteredProducts = products.filter(product => {
@@ -112,9 +135,55 @@ export function ProductCatalogManager({ products, categories }: ProductCatalogMa
     window.location.reload();
   };
 
+  const handleViewProduct = (product: Product) => {
+    setSelectedProduct(product);
+    setIsViewModalOpen(true);
+  };
+
   const handleEditProduct = (product: Product) => {
-    // TODO: Implement edit product functionality
-    console.log('Edit product:', product);
+    // TODO: Implement edit functionality
+    alert(`Edit functionality for "${product.name}" will be implemented in the next phase.`);
+  };
+
+  const handleDeleteProduct = (product: Product) => {
+    setSelectedProduct(product);
+    setIsDeleteDialogOpen(true);
+  };
+
+  const confirmDeleteProduct = async () => {
+    if (!selectedProduct) return;
+
+    setIsDeleting(true);
+    try {
+      const supabase = createClient();
+
+      // Delete product pricing first (foreign key constraint)
+      await supabase
+        .from('product_pricing')
+        .delete()
+        .eq('product_id', selectedProduct.id);
+
+      // Delete the product
+      const { error } = await supabase
+        .from('products')
+        .delete()
+        .eq('id', selectedProduct.id);
+
+      if (error) {
+        console.error('Error deleting product:', error);
+        alert('Error deleting product. Please try again.');
+      } else {
+        // Refresh the page to show updated products
+        window.location.reload();
+      }
+    } catch (error) {
+      console.error('Error deleting product:', error);
+      alert('Error deleting product. Please try again.');
+    } finally {
+      setIsDeleting(false);
+      setIsDeleteDialogOpen(false);
+      setSelectedProduct(null);
+    }
   };
 
   return (
@@ -241,17 +310,29 @@ export function ProductCatalogManager({ products, categories }: ProductCatalogMa
 
                     {/* Actions */}
                     <div className="flex items-center gap-2">
-                      <Button size="sm" variant="outline">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleViewProduct(product)}
+                        title="View Product Details"
+                      >
                         <Eye className="h-4 w-4" />
                       </Button>
-                      <Button 
-                        size="sm" 
+                      <Button
+                        size="sm"
                         variant="outline"
                         onClick={() => handleEditProduct(product)}
+                        title="Edit Product"
                       >
                         <Edit className="h-4 w-4" />
                       </Button>
-                      <Button size="sm" variant="outline" className="text-red-600 hover:text-red-700">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-red-600 hover:text-red-700"
+                        onClick={() => handleDeleteProduct(product)}
+                        title="Delete Product"
+                      >
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
@@ -289,6 +370,148 @@ export function ProductCatalogManager({ products, categories }: ProductCatalogMa
           onSuccess={handleAddProductSuccess}
         />
       )}
+
+      {/* Edit Product Modal - TODO: Implement edit functionality */}
+
+      {/* View Product Modal */}
+      <Dialog open={isViewModalOpen} onOpenChange={setIsViewModalOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Product Details</DialogTitle>
+            <DialogDescription>
+              Complete information for {selectedProduct?.name}
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedProduct && (
+            <div className="space-y-6">
+              {/* Basic Information */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium text-gray-500">SKU</label>
+                  <p className="text-lg font-mono">{selectedProduct.sku}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-gray-500">Status</label>
+                  <div className="mt-1">
+                    <Badge variant={selectedProduct.status === 'active' ? 'default' : 'secondary'}>
+                      {selectedProduct.status}
+                    </Badge>
+                  </div>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-gray-500">Category</label>
+                  <p>{selectedProduct.category || 'Not specified'}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-gray-500">Manufacturer</label>
+                  <p>{selectedProduct.manufacturer || 'Not specified'}</p>
+                </div>
+              </div>
+
+              {/* Description */}
+              {selectedProduct.description && (
+                <div>
+                  <label className="text-sm font-medium text-gray-500">Description</label>
+                  <p className="mt-1 text-gray-700">{selectedProduct.description}</p>
+                </div>
+              )}
+
+              {/* Pricing Information */}
+              {selectedProduct.pricing && selectedProduct.pricing.length > 0 && (
+                <div>
+                  <label className="text-sm font-medium text-gray-500">Pricing</label>
+                  <div className="mt-2 space-y-3">
+                    {selectedProduct.pricing.map((pricing) => (
+                      <Card key={pricing.id} className="p-4">
+                        <div className="grid grid-cols-3 gap-4">
+                          <div>
+                            <span className="text-sm text-gray-500">Standard Price</span>
+                            <p className="font-medium">
+                              {formatPrice(pricing.standard_price, pricing.currency)}
+                            </p>
+                          </div>
+                          {pricing.volume_price && (
+                            <div>
+                              <span className="text-sm text-gray-500">Volume Price</span>
+                              <p className="font-medium">
+                                {formatPrice(pricing.volume_price, pricing.currency)}
+                              </p>
+                            </div>
+                          )}
+                          {pricing.deal_reg_price && (
+                            <div>
+                              <span className="text-sm text-gray-500">Deal Reg Price</span>
+                              <p className="font-medium">
+                                {formatPrice(pricing.deal_reg_price, pricing.currency)}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                        <div className="mt-2 text-xs text-gray-500">
+                          Effective: {new Date(pricing.effective_date).toLocaleDateString()}
+                          {pricing.end_date && ` - ${new Date(pricing.end_date).toLocaleDateString()}`}
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Specifications */}
+              {selectedProduct.specifications && Object.keys(selectedProduct.specifications).length > 0 && (
+                <div>
+                  <label className="text-sm font-medium text-gray-500">Specifications</label>
+                  <div className="mt-2 bg-gray-50 rounded-lg p-4">
+                    <pre className="text-sm text-gray-700 whitespace-pre-wrap">
+                      {JSON.stringify(selectedProduct.specifications, null, 2)}
+                    </pre>
+                  </div>
+                </div>
+              )}
+
+              {/* Timestamps */}
+              <div className="grid grid-cols-2 gap-4 text-sm text-gray-500">
+                <div>
+                  <span className="font-medium">Created:</span> {new Date(selectedProduct.created_at).toLocaleString()}
+                </div>
+                <div>
+                  <span className="font-medium">Updated:</span> {new Date(selectedProduct.updated_at).toLocaleString()}
+                </div>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsViewModalOpen(false)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Product</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete &ldquo;{selectedProduct?.name}&rdquo;? This action cannot be undone.
+              All associated pricing information will also be deleted.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDeleteProduct}
+              disabled={isDeleting}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {isDeleting ? 'Deleting...' : 'Delete Product'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
