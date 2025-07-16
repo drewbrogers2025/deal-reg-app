@@ -204,39 +204,118 @@ export class ConflictDetectionService {
   async getActiveConflicts(user: UserWithProfile) {
     const supabase = await createClient();
 
-    let query = supabase
-      .from('deal_conflicts')
-      .select(`
-        *,
-        primary_deal:deals!deal_conflicts_primary_deal_id_fkey(
-          deal_name,
-          reseller_id,
-          end_customer_company,
-          estimated_value
-        ),
-        conflicting_deal:deals!deal_conflicts_conflicting_deal_id_fkey(
-          deal_name,
-          reseller_id,
-          end_customer_company,
-          estimated_value
-        )
-      `)
-      .in('resolution_status', ['pending', 'under_review']);
+    try {
+      // Start with a simple query to get basic conflict data
+      const { data: conflictsData, error: conflictsError } = await supabase
+        .from('deal_conflicts')
+        .select('*')
+        .in('resolution_status', ['pending', 'under_review'])
+        .order('created_at', { ascending: false });
 
-    // Apply role-based filtering
-    if (user.user_role === 'reseller') {
-      // Resellers can only see conflicts involving their deals
-      query = query.or(`primary_deal.reseller_id.eq.${user.id},conflicting_deal.reseller_id.eq.${user.id}`);
-    }
+      if (conflictsError) {
+        console.error('Error fetching conflicts:', conflictsError);
+        return [];
+      }
 
-    const { data, error } = await query.order('created_at', { ascending: false });
+      if (!conflictsData || conflictsData.length === 0) {
+        return [];
+      }
 
-    if (error) {
-      console.error('Error fetching conflicts:', error);
+      // Get all deal IDs involved in conflicts
+      const dealIds = new Set<string>();
+      conflictsData.forEach(conflict => {
+        dealIds.add(conflict.primary_deal_id);
+        dealIds.add(conflict.conflicting_deal_id);
+      });
+
+      // Get deal information
+      const { data: deals, error: dealsError } = await supabase
+        .from('deals')
+        .select('id, deal_name, reseller_id, end_customer_company, estimated_value')
+        .in('id', Array.from(dealIds));
+
+      if (dealsError) {
+        console.error('Error fetching deals:', dealsError);
+        return [];
+      }
+
+      // Create deal map
+      const dealMap = new Map();
+      deals?.forEach(deal => {
+        dealMap.set(deal.id, deal);
+      });
+
+      // Get reseller information
+      const resellerIds = new Set<string>();
+      deals?.forEach(deal => {
+        if (deal.reseller_id) {
+          resellerIds.add(deal.reseller_id);
+        }
+      });
+
+      // Get reseller data
+      const resellerMap = new Map();
+      if (resellerIds.size > 0) {
+        const { data: resellers, error: resellersError } = await supabase
+          .from('users')
+          .select('id, email')
+          .in('id', Array.from(resellerIds));
+
+        if (!resellersError && resellers) {
+          const { data: profiles, error: profilesError } = await supabase
+            .from('user_profiles')
+            .select('user_id, company_name')
+            .in('user_id', Array.from(resellerIds));
+
+          const profileMap = new Map();
+          if (!profilesError && profiles) {
+            profiles.forEach(profile => {
+              profileMap.set(profile.user_id, profile);
+            });
+          }
+
+          resellers.forEach(reseller => {
+            const profile = profileMap.get(reseller.id);
+            resellerMap.set(reseller.id, {
+              ...reseller,
+              profile: profile ? [profile] : []
+            });
+          });
+        }
+      }
+
+      // Enhance conflicts with deal and reseller data
+      const enhancedConflicts = conflictsData.map(conflict => {
+        const primaryDeal = dealMap.get(conflict.primary_deal_id);
+        const conflictingDeal = dealMap.get(conflict.conflicting_deal_id);
+
+        return {
+          ...conflict,
+          primary_deal: primaryDeal ? {
+            ...primaryDeal,
+            reseller: resellerMap.get(primaryDeal.reseller_id) || null
+          } : null,
+          conflicting_deal: conflictingDeal ? {
+            ...conflictingDeal,
+            reseller: resellerMap.get(conflictingDeal.reseller_id) || null
+          } : null
+        };
+      });
+
+      // Apply role-based filtering
+      if (user.user_role === 'reseller') {
+        return enhancedConflicts.filter(conflict => {
+          const primaryResellerId = conflict.primary_deal?.reseller_id;
+          const conflictingResellerId = conflict.conflicting_deal?.reseller_id;
+          return primaryResellerId === user.id || conflictingResellerId === user.id;
+        });
+      }
+
+      return enhancedConflicts;
+    } catch (error) {
+      console.error('Error in getActiveConflicts:', error);
       return [];
     }
-
-    return data || [];
   }
 
   /**

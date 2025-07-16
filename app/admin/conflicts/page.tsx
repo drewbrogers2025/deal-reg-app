@@ -34,8 +34,8 @@ export default async function ConflictsPage() {
   const totalConflicts = conflicts.length;
   const pendingConflicts = conflicts.filter(c => c.resolution_status === 'pending').length;
   const underReviewConflicts = conflicts.filter(c => c.resolution_status === 'under_review').length;
-  const highRiskConflicts = conflicts.filter(c => c.confidence_score >= 70).length;
-  const mediumRiskConflicts = conflicts.filter(c => c.confidence_score >= 50 && c.confidence_score < 70).length;
+  const highRiskConflicts = conflicts.filter(c => c.confidence_score >= 0.7).length;
+  const mediumRiskConflicts = conflicts.filter(c => c.confidence_score >= 0.5 && c.confidence_score < 0.7).length;
 
   return (
     <DashboardLayout user={user} title="Conflict Resolution" subtitle="Manage deal conflicts and overlaps">
